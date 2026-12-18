@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #fdfffc;
+  --color-card: #ffffff;
+  --color-border: #dce2e6;
+
+  --color-prussian: #202c39;
+  --color-prussian-light: #283845;
+
+  --color-accent: #283845;
+  --color-accent-hover: #202c39;
+  --color-accent-soft: #eef2f5;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-prussian);
+}
