@@ -1,54 +1,92 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import LoginPage from "./auth/pages/LoginPage";
-import SuperAdminLoginPage from "./auth/pages/SuperAdminLoginPage";
-import OnboardingPage from "./auth/pages/OnboardingPage";
-import SuperAdminLayout from "./superAdmin/layouts/SuperAdminLayout";
-import MainMenuPage from "./superAdmin/pages/MainMenuPage";
-import TenantsClientsPage from "./superAdmin/pages/TenantsClientsPage";
-import PlansPage from "./superAdmin/pages/PlansPage";
-import ServerStatusPage from "./superAdmin/pages/ServerStatusPage";
-import SettingsPage from "./superAdmin/pages/SettingsPage";
-import AdminLayout from "./admin/layouts/AdminLayout";
-import OperatorMainPage from "./operator/pages/OperatorMainPage";
-
-const SUPER_ADMIN_LOGIN_PATH =
-  import.meta.env.VITE_SUPER_ADMIN_LOGIN_PATH || "/sa-login-privado";
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './shared/components/ToastProvider';
+import {
+  ProtectedRoute,
+  SUPER_ADMIN_LOGIN_PATH,
+} from './shared/components/ProtectedRoute';
+import { ROLES } from './domain/constants';
+import LoginPage from './auth/pages/LoginPage';
+import SuperAdminLoginPage from './auth/pages/SuperAdminLoginPage';
+import OnboardingPage from './auth/pages/OnboardingPage';
+import SuperAdminLayout from './superAdmin/layouts/SuperAdminLayout';
+import MainMenuPage from './superAdmin/pages/MainMenuPage';
+import TenantsClientsPage from './superAdmin/pages/TenantsClientsPage';
+import PlansPage from './superAdmin/pages/PlansPage';
+import ServerStatusPage from './superAdmin/pages/ServerStatusPage';
+import SettingsPage from './superAdmin/pages/SettingsPage';
+import AdminLayout from './admin/layouts/AdminLayout';
+import DashboardPage from './admin/pages/DashboardPage';
+import EmployeesPage from './admin/pages/EmployeesPage';
+import AlertsPunchesPage from './admin/pages/AlertsPunchesPage';
+import HolidaysPage from './admin/pages/HolidaysPage';
+import PayrollPage from './admin/pages/PayrollPage';
+import OperatorMainPage from './operator/pages/OperatorMainPage';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path={SUPER_ADMIN_LOGIN_PATH}
-          element={<SuperAdminLoginPage />}
-        />
-        <Route path="/onboarding/:token" element={<OnboardingPage />} />
+    <ToastProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path={SUPER_ADMIN_LOGIN_PATH}
+              element={<SuperAdminLoginPage />}
+            />
+            <Route path="/onboarding/:token" element={<OnboardingPage />} />
 
-        {/* Super Admin */}
-        <Route path="/super-admin" element={<SuperAdminLayout />}>
-          <Route index element={<MainMenuPage />} />
-          <Route path="tenants" element={<TenantsClientsPage />} />
-          <Route path="plans" element={<PlansPage />} />
-          <Route path="server-status" element={<ServerStatusPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-        </Route>
+            {/* Super Admin */}
+            <Route
+              path="/super-admin"
+              element={
+                <ProtectedRoute
+                  allowedRoles={[ROLES.SUPERADMIN]}
+                  unauthenticatedRedirectTo={SUPER_ADMIN_LOGIN_PATH}
+                >
+                  <SuperAdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<MainMenuPage />} />
+              <Route path="tenants" element={<TenantsClientsPage />} />
+              <Route path="plans" element={<PlansPage />} />
+              <Route path="server-status" element={<ServerStatusPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
 
-        {/* Admin */}
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route
-            index
-            element={<h1 className="text-2xl font-bold">Inicio Admin</h1>}
-          />
-        </Route>
+            {/* Panel Administrador */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<DashboardPage />} />
+              <Route path="empleados" element={<EmployeesPage />} />
+              <Route path="alertas" element={<AlertsPunchesPage />} />
+              <Route path="feriados" element={<HolidaysPage />} />
+              <Route path="liquidacion" element={<PayrollPage />} />
+            </Route>
 
-        {/* Tablet de sucursal / Operario */}
-        <Route path="/operario" element={<OperatorMainPage />} />
+            {/* Tablet de sucursal / Modo Kiosco */}
+            <Route
+              path="/operario"
+              element={
+                <ProtectedRoute allowedRoles={[ROLES.KIOSK]}>
+                  <OperatorMainPage />
+                </ProtectedRoute>
+              }
+            />
 
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </BrowserRouter>
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ToastProvider>
   );
 }
 

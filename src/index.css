@@ -17,3 +17,13 @@ body {
   background-color: var(--color-canvas);
   color: var(--color-prussian);
 }
+
+.kiosk-touch {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.pin-masked {
+  -webkit-text-security: disc;
+}
