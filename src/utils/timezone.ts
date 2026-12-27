@@ -128,6 +128,12 @@ export function formatDateKeyDisplay(dateKey?: string | null): string {
   return `${d}/${m}/${y}`;
 }
 
+export function addDaysToDateKey(dateKey: string, days: number): string {
+  const base = fromZonedTime(`${dateKey}T12:00:00`, DEFAULT_TIMEZONE);
+  const zoned = toZonedTime(base, DEFAULT_TIMEZONE);
+  return format(addDays(zoned, days), 'yyyy-MM-dd');
+}
+
 export function buildTucumanISO(dateKey: string, timeHHMM: string): string {
   const normalizedTime = timeHHMM.length === 5 ? `${timeHHMM}:00` : timeHHMM;
   const utcDate = fromZonedTime(`${dateKey}T${normalizedTime}`, DEFAULT_TIMEZONE);

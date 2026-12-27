@@ -5,8 +5,6 @@ import { employeeRepo } from './employeeRepo';
 import { punchRepo } from './punchRepo';
 import { holidayRepo } from './holidayRepo';
 import { storageRepo } from './storageRepo';
-import { invitationRepo } from './invitationRepo';
-import { systemRepo } from './systemRepo';
 import type { BackendServices } from '../../contracts';
 
 export const firebaseServices: BackendServices = {
@@ -17,8 +15,6 @@ export const firebaseServices: BackendServices = {
   punchRepo,
   holidayRepo,
   storageRepo,
-  invitationRepo,
-  systemRepo,
 };
 
 export {
@@ -29,6 +25,4 @@ export {
   punchRepo,
   holidayRepo,
   storageRepo,
-  invitationRepo,
-  systemRepo,
 };

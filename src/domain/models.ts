@@ -7,6 +7,7 @@ import {
   DEFAULT_SCHEDULE_REF,
   DEFAULT_TIMEZONE,
   FACE_MATCH_STATUS,
+  HOLIDAY_KINDS,
   OVERTIME_ROUNDING,
   OVERTIME_TRIGGERS,
   PAY_PERIODS,
@@ -25,6 +26,8 @@ export type PayPeriod = (typeof PAY_PERIODS)[keyof typeof PAY_PERIODS];
 export type BaseMode = (typeof BASE_MODES)[keyof typeof BASE_MODES];
 export type OvertimeTrigger = (typeof OVERTIME_TRIGGERS)[keyof typeof OVERTIME_TRIGGERS];
 export type OvertimeRounding = (typeof OVERTIME_ROUNDING)[keyof typeof OVERTIME_ROUNDING];
+export type HolidayKind = (typeof HOLIDAY_KINDS)[keyof typeof HOLIDAY_KINDS];
+export type HolidayScope = 'global' | 'company';
 
 export interface UserProfile {
   id: string;
@@ -50,34 +53,6 @@ export interface Company {
   faceMatchThreshold: number;
   orphanShiftHours: number;
   createdAt: string; // ISO-8601
-  invitationToken?: string;
-}
-
-export type InvitationStatus = 'pending' | 'used' | 'revoked';
-
-export interface Invitation {
-  id: string; // igual a token (UUID v4)
-  token: string;
-  suggestedBusinessName: string;
-  suggestedEmail: string;
-  planTemplateId: string; // 'inicial' | 'pro' | 'enterprise' | 'custom'
-  planName: string;
-  plan: CompanyPlan;
-  trialDays: number;
-  monthlyPriceLabel: string;
-  status: InvitationStatus;
-  createdBy: string;
-  createdAt: string; // ISO-8601
-  expiresAt: string; // ISO-8601
-  usedAt: string | null;
-  usedByUid: string | null;
-  createdCompanyId: string | null;
-}
-
-export interface SuperAdminDefaults {
-  timezone: string;
-  faceMatchThreshold: number;
-  orphanShiftHours: number;
 }
 
 export interface ScheduleRef {
@@ -121,7 +96,13 @@ export interface Employee {
   id: string;
   companyId: string;
   fullName: string;
+  nickname?: string;
   dni: string;
+  cuil?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  jobTitle?: string;
   defaultBranchId: string;
   pinHash: string;
   photoUrl: string | null;
@@ -137,9 +118,11 @@ export interface CachedEmployee extends Employee {
 
 export interface Holiday {
   id: string; // YYYY-MM-DD
-  companyId: string;
+  companyId: string | null; // null cuando corresponde al calendario global de SuperAdmin
   date: string; // YYYY-MM-DD
   name: string;
+  kind?: HolidayKind;
+  scope?: HolidayScope;
 }
 
 export interface PunchAuditEntry {
@@ -243,7 +226,7 @@ export function clonePayrollRules(rules?: Partial<PayrollRules> | null): Payroll
 }
 
 export function createCompanyDTO(input: Partial<Company> = {}): Company {
-  const dto: Company = {
+  return {
     id: input.id || generateId(),
     name: (input.name || '').trim(),
     active: input.active ?? true,
@@ -255,43 +238,6 @@ export function createCompanyDTO(input: Partial<Company> = {}): Company {
     faceMatchThreshold: Number(input.faceMatchThreshold ?? DEFAULT_FACE_MATCH_THRESHOLD),
     orphanShiftHours: Number(input.orphanShiftHours ?? DEFAULT_ORPHAN_SHIFT_HOURS),
     createdAt: input.createdAt || new Date().toISOString(),
-  };
-  if (input.invitationToken) {
-    dto.invitationToken = input.invitationToken;
-  }
-  return dto;
-}
-
-export function createInvitationDTO(
-  input: Partial<Invitation> & {
-    createdBy: string;
-    planName: string;
-    plan: CompanyPlan;
-  }
-): Invitation {
-  const token = input.token || input.id || generateId();
-  const now = new Date();
-  const defaultExpiry = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  return {
-    id: token,
-    token,
-    suggestedBusinessName: (input.suggestedBusinessName || '').trim(),
-    suggestedEmail: (input.suggestedEmail || '').trim().toLowerCase(),
-    planTemplateId: input.planTemplateId || 'custom',
-    planName: input.planName.trim(),
-    plan: {
-      maxBranches: Number(input.plan.maxBranches),
-      maxEmployees: Number(input.plan.maxEmployees),
-    },
-    trialDays: Number(input.trialDays ?? 14),
-    monthlyPriceLabel: (input.monthlyPriceLabel || '').trim(),
-    status: input.status || 'pending',
-    createdBy: input.createdBy,
-    createdAt: input.createdAt || now.toISOString(),
-    expiresAt: input.expiresAt || defaultExpiry,
-    usedAt: input.usedAt ?? null,
-    usedByUid: input.usedByUid ?? null,
-    createdCompanyId: input.createdCompanyId ?? null,
   };
 }
 
@@ -327,7 +273,13 @@ export function createEmployeeDTO(
     id: input.id || generateId(),
     companyId: input.companyId,
     fullName: (input.fullName || '').trim(),
+    nickname: (input.nickname || '').trim(),
     dni: String(input.dni || '').trim(),
+    cuil: (input.cuil || '').trim(),
+    address: (input.address || '').trim(),
+    phone: (input.phone || '').trim(),
+    email: (input.email || '').trim().toLowerCase(),
+    jobTitle: (input.jobTitle || '').trim(),
     defaultBranchId: input.defaultBranchId || '',
     pinHash: input.pinHash || '',
     photoUrl: input.photoUrl ?? null,
@@ -341,14 +293,17 @@ export function createEmployeeDTO(
 }
 
 export function createHolidayDTO(
-  input: Partial<Holiday> & { companyId: string }
+  input: Partial<Holiday> & { companyId: string | null }
 ): Holiday {
   const date = String(input.date || '').trim();
+  const isGlobal = input.companyId === null || input.scope === 'global';
   return {
     id: input.id || date,
-    companyId: input.companyId,
+    companyId: isGlobal ? null : input.companyId,
     date,
     name: (input.name || '').trim(),
+    kind: input.kind || HOLIDAY_KINDS.FERIADO,
+    scope: isGlobal ? 'global' : 'company',
   };
 }
 

@@ -1,10 +1,9 @@
-import {
+import React, {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useState,
-  type ReactNode,
 } from 'react';
 import { authRepo, companyRepo } from '../services';
 import { ROLES } from '../domain/constants';
@@ -18,13 +17,12 @@ export interface AuthContextValue {
   login: (email: string, password: string) => Promise<UserProfile>;
   logout: () => Promise<void>;
   refreshCompany: () => Promise<Company | null>;
-  refreshSession: () => Promise<UserProfile | null>;
   reauthenticate: (password: string) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,13 +87,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   }, [user, loadCompanyForUser]);
 
-  const refreshSession = useCallback(async () => {
-    const profile = await authRepo.getCurrentUserProfile();
-    setUser(profile);
-    await loadCompanyForUser(profile);
-    return profile;
-  }, [loadCompanyForUser]);
-
   return (
     <AuthContext.Provider
       value={{
@@ -105,7 +96,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         refreshCompany,
-        refreshSession,
         reauthenticate: authRepo.reauthenticateCurrentUser,
       }}
     >

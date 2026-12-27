@@ -158,85 +158,14 @@ export const DEFAULT_PAYROLL_RULES = {
   overtimeRounding: OVERTIME_ROUNDING.BLOQUE_15_MIN,
 } as const;
 
-export const DEFAULT_INVITATION_EXPIRY_DAYS = 7;
+export const HOLIDAY_KINDS = {
+  FERIADO: 'FERIADO',
+  NO_LABORABLE: 'NO_LABORABLE',
+  LABORAL: 'LABORAL',
+} as const;
 
-export interface PlanTemplate {
-  id: 'inicial' | 'pro' | 'enterprise';
-  name: string;
-  description: string;
-  maxBranches: number;
-  maxEmployees: number;
-  trialDays: number;
-  monthlyPriceLabel: string;
-  features: readonly string[];
-}
-
-/**
- * Plantillas fijas de planes en código (sin colección `plans` en Firestore).
- * Al crear o editar una empresa, se aplican `maxBranches` y `maxEmployees` en `Company.plan`.
- */
-export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
-  {
-    id: 'inicial',
-    name: 'Inicial',
-    description: 'Ideal para comercios con una sola sucursal y equipo compacto.',
-    maxBranches: 1,
-    maxEmployees: 10,
-    trialDays: 14,
-    monthlyPriceLabel: '$25.000/mes',
-    features: [
-      'Hasta 1 sucursal (terminal Kiosco)',
-      'Hasta 10 operarios registrados',
-      'Verificación facial 1:1 local y fichaje offline',
-      'Liquidación de horas y exportación Excel (.xlsx)',
-    ],
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    description: 'Pensado para comercios en crecimiento con varias sucursales.',
-    maxBranches: 5,
-    maxEmployees: 40,
-    trialDays: 14,
-    monthlyPriceLabel: '$55.000/mes',
-    features: [
-      'Hasta 5 sucursales (terminales Kiosco)',
-      'Hasta 40 operarios registrados',
-      'Multi-sucursal, grilla semanal y alertas en tiempo real',
-      'Liquidación unificada y prorrateo por sucursal en Excel',
-    ],
-  },
-  {
-    id: 'enterprise',
-    name: 'Enterprise',
-    description: 'Para cadenas, franquicias y distribuidoras con alto volumen.',
-    maxBranches: 20,
-    maxEmployees: 200,
-    trialDays: 14,
-    monthlyPriceLabel: '$120.000/mes',
-    features: [
-      'Hasta 20 sucursales (terminales Kiosco)',
-      'Hasta 200 operarios registrados',
-      'Auditoría completa de fichajes y control facial',
-      'Acompañamiento prioritario de puesta en marcha',
-    ],
-  },
-] as const;
-
-export function getPlanTemplateById(id: string): PlanTemplate | undefined {
-  return PLAN_TEMPLATES.find((p) => p.id === id);
-}
-
-export function inferPlanTemplateName(plan?: {
-  maxBranches: number;
-  maxEmployees: number;
-} | null): string {
-  if (!plan) return 'Personalizado';
-  const exact = PLAN_TEMPLATES.find(
-    (t) =>
-      t.maxBranches === Number(plan.maxBranches) &&
-      t.maxEmployees === Number(plan.maxEmployees)
-  );
-  if (exact) return exact.name;
-  return 'Personalizado';
-}
+export const HOLIDAY_KIND_LABELS = {
+  [HOLIDAY_KINDS.FERIADO]: 'Feriado',
+  [HOLIDAY_KINDS.NO_LABORABLE]: 'Día no laborable',
+  [HOLIDAY_KINDS.LABORAL]: 'Día laboral',
+} as const;

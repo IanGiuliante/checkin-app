@@ -21,5 +21,3 @@ export const employeeRepo = provider.employeeRepo;
 export const punchRepo = provider.punchRepo;
 export const holidayRepo = provider.holidayRepo;
 export const storageRepo = provider.storageRepo;
-export const invitationRepo = provider.invitationRepo;
-export const systemRepo = provider.systemRepo;

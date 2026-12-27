@@ -610,4 +610,40 @@ describe('payrollEngine — Casos de negocio cerrados', () => {
     expect(summary.basePay).toBe(6000);
     expect(summary.sundayHolidayPay).toBe(20000);
   });
+
+  it('MATCH facial no cuenta como alerta pero sí se informa en Eventos Empleado para Excel', () => {
+    const rules: PayrollRules = {
+      payPeriod: PAY_PERIODS.MENSUAL,
+      baseMode: BASE_MODES.POR_HORA,
+      baseAmount: 3000,
+      overtimeTrigger: OVERTIME_TRIGGERS.NINGUNO,
+      overtimeLimitHours: 0,
+      overtimeRate: 0,
+      sundayHolidayRate: 5000,
+      overtimeRounding: OVERTIME_ROUNDING.EXACTO,
+    };
+    const emp = makeEmployee('emp-match', 'Lucas Gómez', '35111222', rules);
+    const punches = makeShiftPunches({
+      shiftId: 'shift-match',
+      employeeId: emp.id,
+      employeeName: emp.fullName,
+      inISO: '2026-12-14T08:00:00-03:00',
+      outISO: '2026-12-14T16:00:00-03:00',
+      snapshot: rules,
+      inFlags: [],
+      alertResolved: false,
+    });
+
+    const result = calculatePayroll({
+      employees: [emp],
+      punches,
+      holidays: [],
+      fromDate: '2026-12-14',
+      toDate: '2026-12-14',
+    });
+
+    expect(result.employeeSummaries[0].pendingAlertsCount).toBe(0);
+    expect(result.dailyDetails[0].employeeEvents).toContain('Entrada: Rostro verificado MATCH');
+    expect(result.dailyDetails[0].employeeEvents).toContain('Salida: Rostro verificado MATCH');
+  });
 });

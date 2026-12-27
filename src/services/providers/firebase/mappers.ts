@@ -8,8 +8,8 @@ import {
   type Employee,
   type FaceMatchStatus,
   type Holiday,
-  type Invitation,
-  type InvitationStatus,
+  type HolidayKind,
+  type HolidayScope,
   type Punch,
   type PunchAuditEntry,
   type PunchFlag,
@@ -56,7 +56,7 @@ export function mapUserProfile(id: string, data?: DocumentData): UserProfile | n
 
 export function mapCompany(id: string, data?: DocumentData): Company | null {
   if (!data) return null;
-  const company: Company = {
+  return {
     id,
     name: String(data.name || ''),
     active: Boolean(data.active ?? true),
@@ -68,39 +68,6 @@ export function mapCompany(id: string, data?: DocumentData): Company | null {
     faceMatchThreshold: Number(data.faceMatchThreshold ?? 0.55),
     orphanShiftHours: Number(data.orphanShiftHours ?? 16),
     createdAt: toIsoOrNull(data.createdAt) || toTucumanISO(new Date()),
-  };
-  if (typeof data.invitationToken === 'string' && data.invitationToken.trim()) {
-    company.invitationToken = data.invitationToken.trim();
-  }
-  return company;
-}
-
-export function mapInvitation(
-  id: string,
-  data?: DocumentData
-): Invitation | null {
-  if (!data) return null;
-  const token = String(data.token || id);
-  return {
-    id,
-    token,
-    suggestedBusinessName: String(data.suggestedBusinessName || ''),
-    suggestedEmail: String(data.suggestedEmail || ''),
-    planTemplateId: String(data.planTemplateId || 'custom'),
-    planName: String(data.planName || 'Personalizado'),
-    plan: {
-      maxBranches: Number(data.plan?.maxBranches ?? 1),
-      maxEmployees: Number(data.plan?.maxEmployees ?? 10),
-    },
-    trialDays: Number(data.trialDays ?? 14),
-    monthlyPriceLabel: String(data.monthlyPriceLabel || ''),
-    status: (data.status as InvitationStatus) || 'pending',
-    createdBy: String(data.createdBy || ''),
-    createdAt: toIsoOrNull(data.createdAt) || toTucumanISO(new Date()),
-    expiresAt: toIsoOrNull(data.expiresAt) || toTucumanISO(new Date()),
-    usedAt: toIsoOrNull(data.usedAt),
-    usedByUid: (data.usedByUid as string | null) ?? null,
-    createdCompanyId: (data.createdCompanyId as string | null) ?? null,
   };
 }
 
@@ -130,7 +97,13 @@ export function mapEmployee(id: string, data?: DocumentData): Employee | null {
     id,
     companyId: String(data.companyId || ''),
     fullName: String(data.fullName || ''),
+    nickname: String(data.nickname || ''),
     dni: String(data.dni || ''),
+    cuil: String(data.cuil || ''),
+    address: String(data.address || ''),
+    phone: String(data.phone || ''),
+    email: String(data.email || ''),
+    jobTitle: String(data.jobTitle || ''),
     defaultBranchId: String(data.defaultBranchId || ''),
     pinHash: String(data.pinHash || ''),
     photoUrl: (data.photoUrl as string | null) ?? null,
@@ -143,13 +116,24 @@ export function mapEmployee(id: string, data?: DocumentData): Employee | null {
   };
 }
 
-export function mapHoliday(id: string, data?: DocumentData): Holiday | null {
+export function mapHoliday(
+  id: string,
+  data?: DocumentData,
+  defaultScope: HolidayScope = 'company'
+): Holiday | null {
   if (!data) return null;
+  const scope: HolidayScope =
+    data.scope === 'global' || data.companyId === null ? 'global' : defaultScope;
+  const rawKind = String(data.kind || 'FERIADO');
+  const kind: HolidayKind =
+    rawKind === 'NO_LABORABLE' || rawKind === 'LABORAL' ? rawKind : 'FERIADO';
   return {
     id,
-    companyId: String(data.companyId || ''),
+    companyId: scope === 'global' ? null : String(data.companyId || ''),
     date: String(data.date || id),
     name: String(data.name || ''),
+    kind,
+    scope,
   };
 }
 

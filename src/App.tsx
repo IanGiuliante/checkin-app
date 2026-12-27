@@ -1,62 +1,28 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import { ToastProvider } from './shared/components/ToastProvider';
-import {
-  ProtectedRoute,
-  SUPER_ADMIN_LOGIN_PATH,
-} from './shared/components/ProtectedRoute';
+import { ToastProvider } from './components/ToastProvider';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { LoginPage } from './pages/login/LoginPage';
+import { SuperAdminPage } from './pages/superadmin/SuperAdminPage';
+import { AdminLayout } from './pages/admin/AdminLayout';
+import { KioskPage } from './pages/kiosk/KioskPage';
 import { ROLES } from './domain/constants';
-import LoginPage from './auth/pages/LoginPage';
-import SuperAdminLoginPage from './auth/pages/SuperAdminLoginPage';
-import OnboardingPage from './auth/pages/OnboardingPage';
-import SuperAdminLayout from './superAdmin/layouts/SuperAdminLayout';
-import MainMenuPage from './superAdmin/pages/MainMenuPage';
-import TenantsClientsPage from './superAdmin/pages/TenantsClientsPage';
-import PlansPage from './superAdmin/pages/PlansPage';
-import ServerStatusPage from './superAdmin/pages/ServerStatusPage';
-import SettingsPage from './superAdmin/pages/SettingsPage';
-import AdminLayout from './admin/layouts/AdminLayout';
-import DashboardPage from './admin/pages/DashboardPage';
-import EmployeesPage from './admin/pages/EmployeesPage';
-import AlertsPunchesPage from './admin/pages/AlertsPunchesPage';
-import HolidaysPage from './admin/pages/HolidaysPage';
-import PayrollPage from './admin/pages/PayrollPage';
-import OperatorMainPage from './operator/pages/OperatorMainPage';
 
-function App() {
+export default function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <BrowserRouter>
+    <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
           <Routes>
-            <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<LoginPage />} />
             <Route
-              path={SUPER_ADMIN_LOGIN_PATH}
-              element={<SuperAdminLoginPage />}
-            />
-            <Route path="/onboarding/:token" element={<OnboardingPage />} />
-
-            {/* Super Admin */}
-            <Route
-              path="/super-admin"
+              path="/superadmin"
               element={
-                <ProtectedRoute
-                  allowedRoles={[ROLES.SUPERADMIN]}
-                  unauthenticatedRedirectTo={SUPER_ADMIN_LOGIN_PATH}
-                >
-                  <SuperAdminLayout />
+                <ProtectedRoute allowedRoles={[ROLES.SUPERADMIN]}>
+                  <SuperAdminPage />
                 </ProtectedRoute>
               }
-            >
-              <Route index element={<MainMenuPage />} />
-              <Route path="tenants" element={<TenantsClientsPage />} />
-              <Route path="plans" element={<PlansPage />} />
-              <Route path="server-status" element={<ServerStatusPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-            </Route>
-
-            {/* Panel Administrador */}
+            />
             <Route
               path="/admin"
               element={
@@ -64,30 +30,19 @@ function App() {
                   <AdminLayout />
                 </ProtectedRoute>
               }
-            >
-              <Route index element={<DashboardPage />} />
-              <Route path="empleados" element={<EmployeesPage />} />
-              <Route path="alertas" element={<AlertsPunchesPage />} />
-              <Route path="feriados" element={<HolidaysPage />} />
-              <Route path="liquidacion" element={<PayrollPage />} />
-            </Route>
-
-            {/* Tablet de sucursal / Modo Kiosco */}
+            />
             <Route
-              path="/operario"
+              path="/kiosk"
               element={
                 <ProtectedRoute allowedRoles={[ROLES.KIOSK]}>
-                  <OperatorMainPage />
+                  <KioskPage />
                 </ProtectedRoute>
               }
             />
-
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </ToastProvider>
+        </AuthProvider>
+      </ToastProvider>
+    </BrowserRouter>
   );
 }
-
-export default App;

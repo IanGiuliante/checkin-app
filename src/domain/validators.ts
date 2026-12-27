@@ -139,6 +139,13 @@ export function validateEmployee(
   if (!employee.defaultBranchId) {
     errors.push('Debés seleccionar una sucursal por defecto.');
   }
+  if (
+    employee.email &&
+    employee.email.trim().length > 0 &&
+    !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(employee.email.trim())
+  ) {
+    errors.push('El correo electrónico del empleado no tiene un formato válido.');
+  }
   if (requirePin && !isValidPin(rawPin)) {
     errors.push('El PIN debe tener exactamente 4 dígitos numéricos.');
   }

@@ -3,11 +3,15 @@
  * 100% determinístico en zona horaria America/Argentina/Tucuman (corte operativo 03:00 AM).
  */
 import {
+  ALERT_TRIGGERING_FLAGS,
   BASE_MODES,
   DEFAULT_PAYROLL_RULES,
+  FACE_MATCH_STATUS,
+  INFO_ONLY_FLAGS,
   OPERATIONAL_CUTOFF_HOUR,
   OVERTIME_ROUNDING,
   OVERTIME_TRIGGERS,
+  PUNCH_FLAG_LABELS,
   PUNCH_FLAGS,
   PUNCH_TYPES,
   hasAlertTriggeringFlag,
@@ -68,14 +72,17 @@ export interface DailyShiftDetail {
   isSundayOrHoliday: boolean;
   isIncomplete: boolean;
   flags: PunchFlag[];
+  employeeEvents: string;
   adminNote: string;
 }
 
 export interface BranchCostSummary {
   branchId: string;
   branchName: string;
+  employeeCount: number;
   punchCount: number;
   totalHours: number;
+  sharePercent: number;
   estimatedCost: number;
 }
 
@@ -145,6 +152,7 @@ interface BuiltShift {
   isIncomplete: boolean;
   isSundayOrHoliday: boolean;
   flags: PunchFlag[];
+  employeeEvents: string;
   hasUnresolvedAlert: boolean;
   adminNote: string;
   snapshot: PayrollRules;
@@ -206,6 +214,42 @@ function extractAdminNotes(inPunch: Punch | null, outPunch: Punch | null): strin
   return logs
     .map((l) => `${l.reason}${l.editedBy ? ` (${l.editedBy})` : ''}`)
     .join(' | ');
+}
+
+function buildEmployeeEvents(
+  inPunch: Punch | null,
+  outPunch: Punch | null,
+  combinedFlags: Set<PunchFlag>
+): string {
+  const events: string[] = [];
+
+  const appendFaceEvent = (label: string, punch: Punch | null) => {
+    if (!punch) return;
+    if (punch.faceMatchStatus === FACE_MATCH_STATUS.MATCH) {
+      const dist =
+        typeof punch.faceMatchDistance === 'number'
+          ? ` (dist. ${punch.faceMatchDistance.toFixed(3)})`
+          : '';
+      events.push(`${label}: Rostro verificado MATCH${dist}`);
+    }
+  };
+
+  appendFaceEvent('Entrada', inPunch);
+  appendFaceEvent('Salida', outPunch);
+
+  for (const flag of INFO_ONLY_FLAGS) {
+    if (combinedFlags.has(flag)) {
+      events.push(PUNCH_FLAG_LABELS[flag]);
+    }
+  }
+
+  return events.join(' | ');
+}
+
+export function getAlertFlagsOnly(flags: readonly PunchFlag[] = []): PunchFlag[] {
+  return flags.filter((f) =>
+    (ALERT_TRIGGERING_FLAGS as readonly string[]).includes(f)
+  );
 }
 
 function resolveSnapshot(
@@ -313,6 +357,7 @@ function buildShifts(
       isIncomplete,
       isSundayOrHoliday,
       flags: Array.from(combinedFlags),
+      employeeEvents: buildEmployeeEvents(inPunch, outPunch, combinedFlags),
       hasUnresolvedAlert,
       adminNote: extractAdminNotes(inPunch, outPunch),
       snapshot,
@@ -340,7 +385,11 @@ export function calculatePayroll({
   payPeriodFilter = '',
   branchFilter = '',
 }: CalculatePayrollParams): PayrollResult {
-  const holidaySet = new Set((holidays || []).map((h) => h.date || h.id));
+  const holidaySet = new Set(
+    (holidays || [])
+      .filter((h) => h.kind !== 'LABORAL')
+      .map((h) => h.date || h.id)
+  );
   const employeeMap = new Map<string, Employee>(employees.map((e) => [e.id, e]));
 
   // Construir primero TODOS los turnos dentro del rango operativo [fromDate, toDate]
@@ -383,8 +432,9 @@ export function calculatePayroll({
     shiftsByEmp.set(s.employeeId, list);
   }
 
-  // Contar fichajes reales dentro del rango por sucursal
+  // Contar fichajes y empleados distintos dentro del rango por sucursal
   const branchStatsMap = new Map<string, BranchCostSummary>();
+  const branchEmployeeSets = new Map<string, Set<string>>();
   const ensureBranchStat = (branchId: string, branchName: string): BranchCostSummary => {
     const key = branchId || 'sin-sucursal';
     let stat = branchStatsMap.get(key);
@@ -392,21 +442,28 @@ export function calculatePayroll({
       stat = {
         branchId: key,
         branchName: branchName || 'Sucursal eliminada',
+        employeeCount: 0,
         punchCount: 0,
         totalHours: 0,
+        sharePercent: 0,
         estimatedCost: 0,
       };
       branchStatsMap.set(key, stat);
+      branchEmployeeSets.set(key, new Set<string>());
     }
     return stat;
   };
 
   for (const s of allShifts) {
     if (s.inPunch) {
-      ensureBranchStat(s.inPunch.branchId, s.inPunch.branchName).punchCount += 1;
+      const stat = ensureBranchStat(s.inPunch.branchId, s.inPunch.branchName);
+      stat.punchCount += 1;
+      branchEmployeeSets.get(stat.branchId)?.add(s.inPunch.employeeId);
     }
     if (s.outPunch) {
-      ensureBranchStat(s.outPunch.branchId, s.outPunch.branchName).punchCount += 1;
+      const stat = ensureBranchStat(s.outPunch.branchId, s.outPunch.branchName);
+      stat.punchCount += 1;
+      branchEmployeeSets.get(stat.branchId)?.add(s.outPunch.employeeId);
     }
   }
 
@@ -683,15 +740,31 @@ export function calculatePayroll({
     isSundayOrHoliday: s.isSundayOrHoliday,
     isIncomplete: s.isIncomplete,
     flags: s.flags,
+    employeeEvents: s.employeeEvents,
     adminNote: s.adminNote,
   }));
 
-  const branchCosts: BranchCostSummary[] = Array.from(branchStatsMap.values())
-    .map((b) => ({
-      ...b,
-      totalHours: round2(b.totalHours),
-      estimatedCost: round2(b.estimatedCost),
-    }))
+  const rawBranchCosts = Array.from(branchStatsMap.values());
+  const grandTotalBranchHours = rawBranchCosts.reduce((acc, b) => acc + b.totalHours, 0);
+  const grandTotalBranchPunches = rawBranchCosts.reduce((acc, b) => acc + b.punchCount, 0);
+
+  const branchCosts: BranchCostSummary[] = rawBranchCosts
+    .map((b) => {
+      const empCount = branchEmployeeSets.get(b.branchId)?.size ?? 0;
+      const shareRatio =
+        grandTotalBranchHours > EPS
+          ? b.totalHours / grandTotalBranchHours
+          : grandTotalBranchPunches > 0
+            ? b.punchCount / grandTotalBranchPunches
+            : 0;
+      return {
+        ...b,
+        employeeCount: empCount,
+        totalHours: round2(b.totalHours),
+        sharePercent: round2(shareRatio * 100),
+        estimatedCost: round2(b.estimatedCost),
+      };
+    })
     .sort((a, b) => a.branchName.localeCompare(b.branchName, 'es'));
 
   branchEmployeeBreakdown.sort(
