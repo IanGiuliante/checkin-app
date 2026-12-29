@@ -1,8 +1,14 @@
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff, ShieldCheck } from "lucide-react";
-import Button from "../../shared/components/Button";
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import Button from '../../shared/components/Button';
+import { useAuth } from '../../context/AuthContext';
+import { ROLES } from '../../domain/constants';
+import {
+  DevQuickCredentials,
+  saveDevCredential,
+} from '../components/DevQuickCredentials';
 
 interface SuperAdminFormData {
   email: string;
@@ -10,35 +16,61 @@ interface SuperAdminFormData {
 }
 
 function SuperAdminLoginPage() {
-  const [errorMessage, setErrorMessage] = useState("");
+  const { user, loading, login, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const [errorMessage, setErrorMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<SuperAdminFormData>({
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: '', password: '' },
   });
 
-  const navigate = useNavigate();
+  useEffect(() => {
+    if (!loading && user?.role === ROLES.SUPERADMIN) {
+      navigate('/super-admin', { replace: true });
+    }
+  }, [loading, user, navigate]);
 
   const onValid = async (formData: SuperAdminFormData) => {
-    setErrorMessage("");
+    setErrorMessage('');
     setIsSubmitting(true);
 
     try {
-      // TODO: reemplazar por POST /api/super-admin/auth/login
-      const email = formData.email.trim().toLowerCase();
-      if (email === "super@laboro.com" && formData.password === "123456") {
-        navigate("/super-admin");
+      const profile = await login(formData.email.trim(), formData.password);
+
+      if (profile.role !== ROLES.SUPERADMIN) {
+        await logout();
+        setErrorMessage('Acceso denegado: la cuenta no tiene rol SuperAdmin.');
         return;
       }
 
-      setErrorMessage("Credenciales inválidas");
-    } catch {
-      setErrorMessage("Error al conectar con el servidor");
+      if (import.meta.env.DEV) {
+        saveDevCredential('superadmin', {
+          label: 'Super Admin',
+          email: formData.email.trim(),
+          password: formData.password,
+        });
+      }
+
+      navigate('/super-admin', { replace: true });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (
+        msg.includes('auth/invalid-credential') ||
+        msg.includes('auth/wrong-password') ||
+        msg.includes('auth/user-not-found')
+      ) {
+        setErrorMessage('Credenciales inválidas.');
+      } else {
+        setErrorMessage(msg || 'No se pudo verificar el acceso.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -55,7 +87,7 @@ function SuperAdminLoginPage() {
             <h1 className="text-base font-bold text-white tracking-wide">
               Acceso restringido
             </h1>
-            <p className="text-xs text-slate-400">Consola interna</p>
+            <p className="text-xs text-slate-400">Consola interna SuperAdmin</p>
           </div>
         </div>
 
@@ -69,7 +101,7 @@ function SuperAdminLoginPage() {
               type="email"
               autoComplete="username"
               className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-prussian border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-white/40"
-              {...register("email", { required: "Obligatorio" })}
+              {...register('email', { required: 'Obligatorio' })}
             />
             {errors.email && (
               <p className="text-xs text-red-400">{errors.email.message}</p>
@@ -83,10 +115,10 @@ function SuperAdminLoginPage() {
             <div className="relative">
               <input
                 id="sa-password"
-                type={showPassword ? "text" : "password"}
+                type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 className="w-full rounded-lg pl-3.5 pr-10 py-2.5 text-sm bg-prussian border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-white/40"
-                {...register("password", { required: "Obligatorio" })}
+                {...register('password', { required: 'Obligatorio' })}
               />
               <button
                 type="button"
@@ -110,19 +142,21 @@ function SuperAdminLoginPage() {
             disabled={isSubmitting}
             className="w-full mt-1 bg-white text-prussian hover:bg-slate-200"
           >
-            {isSubmitting ? "Verificando..." : "Entrar"}
+            {isSubmitting ? 'Verificando...' : 'Entrar'}
           </Button>
 
           {errorMessage && (
             <p className="text-xs text-red-400 text-center">{errorMessage}</p>
           )}
-          <div className="mt-2 p-3 rounded-lg bg-prussian border border-white/10 text-xs text-slate-300 flex flex-col gap-1">
-            <p className="font-semibold text-white">Credenciales de prueba:</p>
-            <p>
-              <span className="font-medium text-slate-200">Super Admin:</span>{" "}
-              <code>super@laboro.com</code> · Clave: <code>123456</code>
-            </p>
-          </div>
+
+          <DevQuickCredentials
+            scope="superadmin"
+            variant="dark"
+            onSelect={(email, password) => {
+              setValue('email', email, { shouldValidate: true });
+              setValue('password', password, { shouldValidate: true });
+            }}
+          />
         </form>
       </div>
     </div>
