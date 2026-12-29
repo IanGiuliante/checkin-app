@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const repoBase = '/checkin-app/';
+
 export default defineConfig({
+  base: repoBase,
   plugins: [
     react(),
     tailwindcss(),
@@ -20,9 +23,11 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'any',
         lang: 'es-AR',
+        start_url: repoBase,
+        scope: repoBase,
         icons: [
           {
-            src: '/icons/icon.svg',
+            src: 'icons/icon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any maskable',
@@ -34,7 +39,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/models/'),
+            urlPattern: ({ url }) => url.pathname.includes('/models/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'face-api-models-cache',
