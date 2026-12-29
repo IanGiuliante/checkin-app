@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Check, Eye, EyeOff } from 'lucide-react';
-import { invitationRepo } from '../../services';
-import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../shared/components/ToastProvider';
-import type { Invitation } from '../../domain/models';
-import { loadSuperAdminDefaults } from '../../utils/superAdminDefaults';
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { AlertCircle, ArrowRight, Check, Eye, EyeOff } from "lucide-react";
+
+interface InviteDetails {
+  token: string;
+  planName: string;
+  maxOperators: number;
+  trialDays: number;
+  monthlyPrice: string;
+  suggestedBusinessName?: string;
+  suggestedEmail?: string;
+}
 
 interface OnboardingFormData {
   businessName: string;
@@ -17,21 +22,16 @@ interface OnboardingFormData {
   acceptTerms: boolean;
 }
 
-type ValidationStatus = 'loading' | 'valid' | 'invalid';
+type ValidationStatus = "loading" | "valid" | "invalid";
 
 function OnboardingPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
-  const { refreshSession } = useAuth();
-  const { showToast } = useToast();
 
-  const [status, setStatus] = useState<ValidationStatus>('loading');
-  const [invalidReason, setInvalidReason] = useState(
-    'Este enlace ya fue utilizado, expiró o no existe. Pedile un nuevo enlace al administrador de plataforma.'
-  );
-  const [invite, setInvite] = useState<Invitation | null>(null);
+  const [status, setStatus] = useState<ValidationStatus>("loading");
+  const [invite, setInvite] = useState<InviteDetails | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [submitError, setSubmitError] = useState('');
+  const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
@@ -42,74 +42,59 @@ function OnboardingPage() {
     formState: { errors },
   } = useForm<OnboardingFormData>({
     defaultValues: {
-      businessName: '',
-      adminName: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
+      businessName: "",
+      adminName: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
       acceptTerms: false,
     },
   });
 
-  const passwordValue = watch('password');
+  const passwordValue = watch("password");
 
+  // Paso 1: Validar token al montar la pantalla
   useEffect(() => {
     let isMounted = true;
 
     const validateToken = async () => {
-      setStatus('loading');
-      if (!token || token.trim().length < 20) {
-        if (isMounted) setStatus('invalid');
-        return;
-      }
+      setStatus("loading");
 
       try {
-        const found = await invitationRepo.getByToken(token.trim());
-        if (!isMounted) return;
+        // TODO: reemplazar por tu endpoint real (ej. GET /api/onboarding/invites/:token)
+        await new Promise((resolve) => setTimeout(resolve, 500));
 
-        if (!found) {
-          setInvalidReason(
-            'El enlace de invitación no existe o fue eliminado.'
-          );
-          setStatus('invalid');
+        if (!token || !token.startsWith("valido")) {
+          if (isMounted) setStatus("invalid");
           return;
         }
 
-        if (found.status !== 'pending') {
-          setInvalidReason(
-            found.status === 'used'
-              ? 'Esta invitación ya fue utilizada para dar de alta una cuenta.'
-              : 'Esta invitación fue revocada por el administrador.'
-          );
-          setStatus('invalid');
-          return;
-        }
+        const mockInvite: InviteDetails = {
+          token,
+          planName: "Plan Base",
+          maxOperators: 5,
+          trialDays: 14,
+          monthlyPrice: "$25/mes",
+          suggestedBusinessName: "",
+          suggestedEmail: "",
+        };
 
-        if (
-          found.expiresAt &&
-          new Date(found.expiresAt).getTime() < Date.now()
-        ) {
-          setInvalidReason(
-            'Este enlace de invitación venció. Solicitá uno nuevo al administrador.'
-          );
-          setStatus('invalid');
-          return;
+        if (isMounted) {
+          setInvite(mockInvite);
+          if (mockInvite.suggestedBusinessName) {
+            setValue("businessName", mockInvite.suggestedBusinessName);
+          }
+          if (mockInvite.suggestedEmail) {
+            setValue("email", mockInvite.suggestedEmail);
+          }
+          setStatus("valid");
         }
-
-        setInvite(found);
-        if (found.suggestedBusinessName) {
-          setValue('businessName', found.suggestedBusinessName);
-        }
-        if (found.suggestedEmail) {
-          setValue('email', found.suggestedEmail);
-        }
-        setStatus('valid');
       } catch {
-        if (isMounted) setStatus('invalid');
+        if (isMounted) setStatus("invalid");
       }
     };
 
-    void validateToken();
+    validateToken();
     return () => {
       isMounted = false;
     };
@@ -118,53 +103,35 @@ function OnboardingPage() {
   const getPasswordStrength = (pwd: string) => {
     if (!pwd) return null;
     if (pwd.length >= 8 && /[A-Z]/.test(pwd) && /\d/.test(pwd)) {
-      return { label: 'Fuerte (8+ caracteres)', color: 'text-emerald-600' };
+      return { label: "Fuerte (8+ caracteres)", color: "text-emerald-600" };
     }
     if (pwd.length >= 6) {
-      return { label: 'Media', color: 'text-amber-600' };
+      return { label: "Media", color: "text-amber-600" };
     }
-    return { label: 'Débil (mín. 8 caracteres)', color: 'text-red-500' };
+    return { label: "Débil (mín. 8 caracteres)", color: "text-red-500" };
   };
 
   const passwordStrength = getPasswordStrength(passwordValue);
 
+  // Paso 4: Crear tenant_id + usuario Admin y entrar directo a /admin
   const onValid = async (formData: OnboardingFormData) => {
-    if (!token || !invite) return;
-    setSubmitError('');
+    setSubmitError("");
     setIsSubmitting(true);
 
     try {
-      await invitationRepo.completeOnboarding({
-        token: invite.token,
-        businessName: formData.businessName.trim(),
-        adminName: formData.adminName.trim(),
-        email: formData.email.trim().toLowerCase(),
-        password: formData.password,
-        defaults: loadSuperAdminDefaults(),
-      });
+      // TODO: conectar con POST /api/onboarding/complete
+      console.log("Alta de negocio:", { token, ...formData });
 
-      await refreshSession();
-      showToast('¡Negocio creado! Bienvenido a LABORO.', 'success');
-      navigate('/admin', { replace: true });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (msg.includes('auth/email-already-in-use')) {
-        setSubmitError(
-          'Ese correo electrónico ya se encuentra registrado. Usá otro correo o iniciá sesión.'
-        );
-      } else if (msg.includes('auth/weak-password')) {
-        setSubmitError('La contraseña debe tener al menos 8 caracteres seguros.');
-      } else {
-        setSubmitError(
-          msg || 'No se pudo completar el alta del negocio. Intentá nuevamente.'
-        );
-      }
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      navigate("/admin");
+    } catch {
+      setSubmitError("No se pudo crear la cuenta. Intentá nuevamente.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (status === 'loading') {
+  if (status === "loading") {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-canvas text-prussian p-6">
         <div className="w-8 h-8 rounded-full border-2 border-prussian/20 border-t-prussian animate-spin mb-3" />
@@ -173,7 +140,7 @@ function OnboardingPage() {
     );
   }
 
-  if (status === 'invalid' || !invite) {
+  if (status === "invalid" || !invite) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas p-6">
         <div className="w-full max-w-md bg-white border border-border rounded-2xl p-8 text-center shadow-sm">
@@ -183,7 +150,10 @@ function OnboardingPage() {
           <h1 className="text-xl font-bold text-prussian">
             Invitación inválida o expirada
           </h1>
-          <p className="text-sm text-slate-500 mt-2">{invalidReason}</p>
+          <p className="text-sm text-slate-500 mt-2">
+            Este enlace ya fue utilizado o no existe. Pedile un nuevo enlace al
+            administrador de plataforma.
+          </p>
           <Link
             to="/login"
             className="inline-flex items-center justify-center mt-6 px-5 py-2.5 rounded-lg bg-prussian hover:bg-prussian-light text-white text-sm font-medium transition"
@@ -197,11 +167,10 @@ function OnboardingPage() {
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-canvas">
+      {/* Panel izquierdo oscuro */}
       <aside className="lg:col-span-5 bg-prussian text-white p-8 sm:p-12 flex flex-col justify-between gap-10">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 shrink-0 flex items-center justify-center font-black text-lg">
-            L
-          </div>
+          <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 shrink-0" />
           <div className="leading-tight">
             <p className="text-lg font-bold tracking-wide">LABORO</p>
             <p className="text-xs text-slate-400">Tu operación, bajo control</p>
@@ -217,68 +186,66 @@ function OnboardingPage() {
               ¡Hola! Estás a un paso de comenzar.
             </h1>
             <p className="text-sm text-slate-300 mt-3 leading-relaxed">
-              Tu invitación para activar tu cuenta de negocio en el plan{' '}
-              <span className="font-semibold text-white">{invite.planName}</span>{' '}
-              (hasta {invite.plan.maxBranches}{' '}
-              {invite.plan.maxBranches === 1 ? 'sucursal' : 'sucursales'} y{' '}
-              {invite.plan.maxEmployees} operarios) ya está lista. Configurá tu
-              espacio en menos de 2 minutos.
+              Tu invitación para activar tu cuenta de negocio en el{" "}
+              <span className="font-semibold text-white">
+                {invite.planName}
+              </span>{" "}
+              (hasta {invite.maxOperators} operarios) ya está lista. Configurá
+              tu espacio en menos de 2 minutos.
             </p>
           </div>
 
           <div className="bg-prussian-light border border-white/10 rounded-xl p-5">
             <p className="text-sm font-semibold text-white mb-3">
-              Plan {invite.planName} asignado
+              {invite.planName} asignado
             </p>
             <ul className="flex flex-col gap-2 text-xs text-slate-300">
-              {invite.trialDays > 0 && (
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  {invite.trialDays} días de Prueba Gratis
-                  {invite.monthlyPriceLabel
-                    ? ` (luego ${invite.monthlyPriceLabel})`
-                    : ''}
-                </li>
-              )}
               <li className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                Hasta {invite.plan.maxBranches}{' '}
-                {invite.plan.maxBranches === 1 ? 'sucursal' : 'sucursales'} con
-                terminal Kiosco
+                {invite.trialDays} días de Prueba Gratis (luego{" "}
+                {invite.monthlyPrice})
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                Hasta {invite.plan.maxEmployees} operarios registrados
+                Hasta {invite.maxOperators} operarios activos en simultáneo
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                Reconocimiento facial local, modo offline y liquidación Excel
+                Panel de administración y reportes
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                Panel de administración, alertas y auditoría de fichajes
+                Acceso móvil para operarios
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                Soporte prioritario por WhatsApp
               </li>
             </ul>
           </div>
         </div>
-
-        <p className="text-xs text-slate-400 max-w-md">
-          Zona horaria operativa: América/Argentina/Tucumán (UTC-3).
+        {/*
+        <p className="text-xs text-slate-400 italic max-w-md">
+          &ldquo;Nos ordenó el día a día y la comunicación con los operarios en
+          la calle desde la primera semana.&rdquo; — Distribuidora Norte.
         </p>
+
+*/}
       </aside>
 
+      {/* Panel derecho con el formulario */}
       <main className="lg:col-span-7 flex flex-col items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-md bg-white border border-border rounded-2xl shadow-sm p-6 sm:p-8">
           <div className="text-center mb-6">
             <h2 className="text-xl font-bold text-prussian">
-              Completá el alta de tu negocio
+              Completa el alta de tu negocio
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Creá tu cuenta de administrador para comenzar a operar.
+              Crea tu cuenta de administrador para comenzar a operar.
             </p>
             <span className="inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full bg-accent-soft border border-border text-xs font-medium text-prussian">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Invitación válida · Plan {invite.planName}
+              Invitación válida · {invite.planName}
             </span>
           </div>
 
@@ -286,6 +253,7 @@ function OnboardingPage() {
             onSubmit={handleSubmit(onValid)}
             className="flex flex-col gap-4"
           >
+            {/* Nombre del negocio */}
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="businessName"
@@ -298,14 +266,10 @@ function OnboardingPage() {
                 type="text"
                 placeholder="Distribuidora Norte"
                 className={`w-full border rounded-lg px-3.5 py-2.5 text-sm bg-white text-prussian placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent ${
-                  errors.businessName ? 'border-red-400' : 'border-border'
+                  errors.businessName ? "border-red-400" : "border-border"
                 }`}
-                {...register('businessName', {
-                  required: 'El nombre del negocio es obligatorio',
-                  minLength: {
-                    value: 2,
-                    message: 'Ingresá al menos 2 caracteres',
-                  },
+                {...register("businessName", {
+                  required: "El nombre del negocio es obligatorio",
                 })}
               />
               {errors.businessName ? (
@@ -319,6 +283,7 @@ function OnboardingPage() {
               )}
             </div>
 
+            {/* Tu Nombre Completo */}
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="adminName"
@@ -331,10 +296,10 @@ function OnboardingPage() {
                 type="text"
                 placeholder="Juan Pérez"
                 className={`w-full border rounded-lg px-3.5 py-2.5 text-sm bg-white text-prussian placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent ${
-                  errors.adminName ? 'border-red-400' : 'border-border'
+                  errors.adminName ? "border-red-400" : "border-border"
                 }`}
-                {...register('adminName', {
-                  required: 'Tu nombre es obligatorio',
+                {...register("adminName", {
+                  required: "Tu nombre es obligatorio",
                 })}
               />
               {errors.adminName && (
@@ -344,6 +309,7 @@ function OnboardingPage() {
               )}
             </div>
 
+            {/* Correo Electrónico */}
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="email"
@@ -357,13 +323,13 @@ function OnboardingPage() {
                 placeholder="juan@norte.com"
                 autoComplete="email"
                 className={`w-full border rounded-lg px-3.5 py-2.5 text-sm bg-white text-prussian placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent ${
-                  errors.email ? 'border-red-400' : 'border-border'
+                  errors.email ? "border-red-400" : "border-border"
                 }`}
-                {...register('email', {
-                  required: 'El correo electrónico es obligatorio',
+                {...register("email", {
+                  required: "El correo electrónico es obligatorio",
                   pattern: {
                     value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                    message: 'Ingresá un correo válido',
+                    message: "Ingresá un correo válido",
                   },
                 })}
               />
@@ -372,6 +338,7 @@ function OnboardingPage() {
               )}
             </div>
 
+            {/* Contraseña */}
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between">
                 <label
@@ -391,17 +358,17 @@ function OnboardingPage() {
               <div className="relative">
                 <input
                   id="password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   autoComplete="new-password"
                   className={`w-full border rounded-lg pl-3.5 pr-10 py-2.5 text-sm bg-white text-prussian placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent ${
-                    errors.password ? 'border-red-400' : 'border-border'
+                    errors.password ? "border-red-400" : "border-border"
                   }`}
-                  {...register('password', {
-                    required: 'La contraseña es obligatoria',
+                  {...register("password", {
+                    required: "La contraseña es obligatoria",
                     minLength: {
                       value: 8,
-                      message: 'Debe tener al menos 8 caracteres',
+                      message: "Debe tener al menos 8 caracteres",
                     },
                   })}
                 />
@@ -409,7 +376,7 @@ function OnboardingPage() {
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={
-                    showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                    showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
                   }
                   className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-prussian cursor-pointer"
                 >
@@ -427,6 +394,7 @@ function OnboardingPage() {
               )}
             </div>
 
+            {/* Confirmar contraseña */}
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="confirmPassword"
@@ -436,16 +404,16 @@ function OnboardingPage() {
               </label>
               <input
                 id="confirmPassword"
-                type={showPassword ? 'text' : 'password'}
+                type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
                 autoComplete="new-password"
                 className={`w-full border rounded-lg px-3.5 py-2.5 text-sm bg-white text-prussian placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent ${
-                  errors.confirmPassword ? 'border-red-400' : 'border-border'
+                  errors.confirmPassword ? "border-red-400" : "border-border"
                 }`}
-                {...register('confirmPassword', {
-                  required: 'Confirmá tu contraseña',
+                {...register("confirmPassword", {
+                  required: "Confirmá tu contraseña",
                   validate: (value) =>
-                    value === passwordValue || 'Las contraseñas no coinciden',
+                    value === passwordValue || "Las contraseñas no coinciden",
                 })}
               />
               {errors.confirmPassword && (
@@ -455,18 +423,26 @@ function OnboardingPage() {
               )}
             </div>
 
+            {/* Términos */}
             <div className="flex flex-col gap-1">
               <label className="flex items-start gap-2 text-xs text-slate-600 cursor-pointer">
                 <input
                   type="checkbox"
                   className="mt-0.5 rounded border-border accent-prussian"
-                  {...register('acceptTerms', {
-                    required: 'Debés aceptar los términos para continuar',
+                  {...register("acceptTerms", {
+                    required: "Debés aceptar los términos para continuar",
                   })}
                 />
                 <span>
-                  Acepto los Términos de Servicio y la Política de Privacidad de
-                  LABORO.
+                  Acepto los{" "}
+                  <a href="#terminos" className="text-prussian underline">
+                    Términos de Servicio
+                  </a>{" "}
+                  y la{" "}
+                  <a href="#privacidad" className="text-prussian underline">
+                    Política de Privacidad
+                  </a>
+                  .
                 </span>
               </label>
               {errors.acceptTerms && (
@@ -482,7 +458,7 @@ function OnboardingPage() {
               className="w-full mt-1 py-2.5 px-4 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-medium shadow-sm transition cursor-pointer inline-flex items-center justify-center gap-2"
             >
               {isSubmitting ? (
-                'Creando cuenta...'
+                "Creando cuenta..."
               ) : (
                 <>
                   <span>Crear cuenta y comenzar</span>
@@ -500,12 +476,12 @@ function OnboardingPage() {
 
           <div className="mt-5 text-center flex flex-col gap-1">
             <p className="text-xs text-slate-500">
-              ¿Ya tenés una cuenta?{' '}
+              ¿Ya tienes una cuenta?{" "}
               <Link
                 to="/login"
                 className="font-semibold text-prussian hover:underline"
               >
-                Iniciá sesión
+                Inicia sesión
               </Link>
             </p>
             <p className="text-[11px] text-slate-400">
@@ -515,8 +491,8 @@ function OnboardingPage() {
         </div>
 
         <p className="text-[11px] text-slate-400 text-center mt-4 max-w-sm">
-          Se creará tu espacio de trabajo único de forma inmediata. Podrás crear
-          sucursales, cuentas Kiosco y cargar operarios al instante.
+          Se creará tu espacio de trabajo único de forma inmediata. Podrás
+          invitar operarios en el siguiente paso.
         </p>
       </main>
     </div>
