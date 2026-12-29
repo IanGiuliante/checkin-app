@@ -169,3 +169,67 @@ export const HOLIDAY_KIND_LABELS = {
   [HOLIDAY_KINDS.NO_LABORABLE]: 'Día no laborable',
   [HOLIDAY_KINDS.LABORAL]: 'Día laboral',
 } as const;
+
+export const DEFAULT_INVITATION_EXPIRY_DAYS = 7;
+
+export interface PlanTemplate {
+  id: string;
+  name: string;
+  description: string;
+  maxBranches: number;
+  maxEmployees: number;
+  trialDays: number;
+  monthlyPriceLabel: string;
+  features: readonly string[];
+}
+
+export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
+  {
+    id: 'basic',
+    name: 'Básico',
+    description: 'Para operaciones pequeñas que están comenzando.',
+    maxBranches: 1,
+    maxEmployees: 15,
+    trialDays: 14,
+    monthlyPriceLabel: 'A convenir',
+    features: ['1 sucursal', 'Hasta 15 operarios'],
+  },
+  {
+    id: 'pro',
+    name: 'Profesional',
+    description: 'Para empresas con varias sucursales y personal.',
+    maxBranches: 5,
+    maxEmployees: 40,
+    trialDays: 14,
+    monthlyPriceLabel: 'A convenir',
+    features: ['Hasta 5 sucursales', 'Hasta 40 operarios'],
+  },
+  {
+    id: 'enterprise',
+    name: 'Empresa',
+    description: 'Para operaciones de mayor escala.',
+    maxBranches: 20,
+    maxEmployees: 200,
+    trialDays: 14,
+    monthlyPriceLabel: 'A convenir',
+    features: ['Hasta 20 sucursales', 'Hasta 200 operarios'],
+  },
+] as const;
+
+export function getPlanTemplateById(
+  id: string
+): PlanTemplate | undefined {
+  return PLAN_TEMPLATES.find((template) => template.id === id);
+}
+
+export function inferPlanTemplateName(
+  plan: { maxBranches: number; maxEmployees: number }
+): string {
+  return (
+    PLAN_TEMPLATES.find(
+      (template) =>
+        template.maxBranches === plan.maxBranches &&
+        template.maxEmployees === plan.maxEmployees
+    )?.name || 'Personalizado'
+  );
+}

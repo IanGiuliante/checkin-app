@@ -10,6 +10,8 @@ import {
   type Holiday,
   type HolidayKind,
   type HolidayScope,
+  type Invitation,
+  type InvitationStatus,
   type Punch,
   type PunchAuditEntry,
   type PunchFlag,
@@ -68,6 +70,46 @@ export function mapCompany(id: string, data?: DocumentData): Company | null {
     faceMatchThreshold: Number(data.faceMatchThreshold ?? 0.55),
     orphanShiftHours: Number(data.orphanShiftHours ?? 16),
     createdAt: toIsoOrNull(data.createdAt) || toTucumanISO(new Date()),
+    invitationToken:
+      typeof data.invitationToken === 'string'
+        ? data.invitationToken
+        : undefined,
+  };
+}
+
+export function mapInvitation(
+  id: string,
+  data?: DocumentData
+): Invitation | null {
+  if (!data) return null;
+  const rawStatus = String(data.status || 'pending');
+  const status: InvitationStatus =
+    rawStatus === 'used' || rawStatus === 'revoked' ? rawStatus : 'pending';
+  const token = String(data.token || id);
+  return {
+    id: String(data.id || id),
+    token,
+    status,
+    createdBy: String(data.createdBy || ''),
+    suggestedBusinessName: String(data.suggestedBusinessName || '').trim(),
+    suggestedEmail: String(data.suggestedEmail || '').trim().toLowerCase(),
+    planTemplateId: String(data.planTemplateId || 'custom'),
+    planName: String(data.planName || 'Personalizado').trim(),
+    plan: {
+      maxBranches: Number(data.plan?.maxBranches ?? 3),
+      maxEmployees: Number(data.plan?.maxEmployees ?? 30),
+    },
+    trialDays: Number(data.trialDays ?? 14),
+    monthlyPriceLabel: String(data.monthlyPriceLabel || 'A convenir'),
+    createdAt: toIsoOrNull(data.createdAt) || toTucumanISO(new Date()),
+    expiresAt: toIsoOrNull(data.expiresAt) || '',
+    usedAt: toIsoOrNull(data.usedAt) || undefined,
+    usedByUid:
+      typeof data.usedByUid === 'string' ? data.usedByUid : undefined,
+    createdCompanyId:
+      typeof data.createdCompanyId === 'string'
+        ? data.createdCompanyId
+        : undefined,
   };
 }
 

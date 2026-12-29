@@ -53,6 +53,34 @@ export interface Company {
   faceMatchThreshold: number;
   orphanShiftHours: number;
   createdAt: string; // ISO-8601
+  invitationToken?: string;
+}
+
+export interface SuperAdminDefaults {
+  timezone: string;
+  faceMatchThreshold: number;
+  orphanShiftHours: number;
+}
+
+export type InvitationStatus = 'pending' | 'used' | 'revoked';
+
+export interface Invitation {
+  id: string;
+  token: string;
+  status: InvitationStatus;
+  createdBy: string;
+  suggestedBusinessName: string;
+  suggestedEmail: string;
+  planTemplateId: string;
+  planName: string;
+  plan: CompanyPlan;
+  trialDays: number;
+  monthlyPriceLabel: string;
+  createdAt: string;
+  expiresAt: string;
+  usedAt?: string;
+  usedByUid?: string;
+  createdCompanyId?: string;
 }
 
 export interface ScheduleRef {
@@ -238,6 +266,34 @@ export function createCompanyDTO(input: Partial<Company> = {}): Company {
     faceMatchThreshold: Number(input.faceMatchThreshold ?? DEFAULT_FACE_MATCH_THRESHOLD),
     orphanShiftHours: Number(input.orphanShiftHours ?? DEFAULT_ORPHAN_SHIFT_HOURS),
     createdAt: input.createdAt || new Date().toISOString(),
+    invitationToken: input.invitationToken,
+  };
+}
+
+export function createInvitationDTO(
+  input: Partial<Invitation> = {}
+): Invitation {
+  const token = input.token || generateId();
+  return {
+    id: input.id || token,
+    token,
+    status: input.status || 'pending',
+    createdBy: input.createdBy || '',
+    suggestedBusinessName: (input.suggestedBusinessName || '').trim(),
+    suggestedEmail: (input.suggestedEmail || '').trim().toLowerCase(),
+    planTemplateId: input.planTemplateId || 'custom',
+    planName: (input.planName || 'Personalizado').trim(),
+    plan: {
+      maxBranches: Number(input.plan?.maxBranches ?? 3),
+      maxEmployees: Number(input.plan?.maxEmployees ?? 30),
+    },
+    trialDays: Number(input.trialDays ?? 14),
+    monthlyPriceLabel: input.monthlyPriceLabel || 'A convenir',
+    createdAt: input.createdAt || new Date().toISOString(),
+    expiresAt: input.expiresAt || new Date().toISOString(),
+    usedAt: input.usedAt,
+    usedByUid: input.usedByUid,
+    createdCompanyId: input.createdCompanyId,
   };
 }
 

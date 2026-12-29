@@ -18,6 +18,7 @@ export interface AuthContextValue {
   logout: () => Promise<void>;
   refreshCompany: () => Promise<Company | null>;
   reauthenticate: (password: string) => Promise<boolean>;
+  refreshSession: () => Promise<UserProfile | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -87,6 +88,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return null;
   }, [user, loadCompanyForUser]);
 
+  const refreshSession = useCallback(async () => {
+    const profile = await authRepo.getCurrentUserProfile();
+    setUser(profile);
+    await loadCompanyForUser(profile);
+    return profile;
+  }, [loadCompanyForUser]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -97,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         refreshCompany,
         reauthenticate: authRepo.reauthenticateCurrentUser,
+        refreshSession,
       }}
     >
       {children}
