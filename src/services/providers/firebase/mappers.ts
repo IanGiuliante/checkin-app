@@ -10,6 +10,8 @@ import {
   type Holiday,
   type HolidayKind,
   type HolidayScope,
+  type Invitation,
+  type InvitationStatus,
   type Punch,
   type PunchAuditEntry,
   type PunchFlag,
@@ -68,6 +70,7 @@ export function mapCompany(id: string, data?: DocumentData): Company | null {
     faceMatchThreshold: Number(data.faceMatchThreshold ?? 0.55),
     orphanShiftHours: Number(data.orphanShiftHours ?? 16),
     createdAt: toIsoOrNull(data.createdAt) || toTucumanISO(new Date()),
+    invitationToken: (data.invitationToken as string | null) ?? null,
   };
 }
 
@@ -178,5 +181,32 @@ export function mapPunch(id: string, data?: DocumentData): Punch | null {
     alertResolved: Boolean(data.alertResolved),
     payrollSnapshot: clonePayrollRules(data.payrollSnapshot),
     auditLog,
+  };
+}
+
+export function mapInvitation(
+  id: string,
+  data?: DocumentData
+): Invitation | null {
+  if (!data) return null;
+  const rawStatus = String(data.status || 'pending');
+  const status: InvitationStatus =
+    rawStatus === 'used' || rawStatus === 'revoked' ? rawStatus : 'pending';
+
+  return {
+    token: String(data.token || id),
+    suggestedBusinessName: String(data.suggestedBusinessName || ''),
+    suggestedEmail: String(data.suggestedEmail || ''),
+    planName: String(data.planName || 'Personalizado'),
+    plan: {
+      maxBranches: Number(data.plan?.maxBranches ?? 1),
+      maxEmployees: Number(data.plan?.maxEmployees ?? 5),
+    },
+    status,
+    createdAt: toIsoOrNull(data.createdAt) || toTucumanISO(new Date()),
+    expiresAt: toIsoOrNull(data.expiresAt) || toTucumanISO(new Date()),
+    usedAt: toIsoOrNull(data.usedAt),
+    usedByCompanyId: (data.usedByCompanyId as string | null) ?? null,
+    createdByUid: (data.createdByUid as string | null) ?? null,
   };
 }

@@ -169,3 +169,67 @@ export const HOLIDAY_KIND_LABELS = {
   [HOLIDAY_KINDS.NO_LABORABLE]: 'Día no laborable',
   [HOLIDAY_KINDS.LABORAL]: 'Día laboral',
 } as const;
+
+export const DEFAULT_INVITATION_EXPIRY_DAYS = 7;
+
+export interface PlanTemplate {
+  id: string;
+  name: string;
+  maxBranches: number;
+  maxEmployees: number;
+  features: string[];
+}
+
+export const PLAN_TEMPLATES: PlanTemplate[] = [
+  {
+    id: 'starter',
+    name: 'Inicial',
+    maxBranches: 1,
+    maxEmployees: 5,
+    features: [
+      'Hasta 1 sucursal',
+      'Hasta 5 empleados',
+      'Control de asistencia con PIN y foto',
+    ],
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    maxBranches: 5,
+    maxEmployees: 40,
+    features: [
+      'Hasta 5 sucursales',
+      'Hasta 40 empleados',
+      'Alertas y auditoría de fichajes',
+      'Exportación de liquidaciones',
+    ],
+  },
+  {
+    id: 'enterprise',
+    name: 'Enterprise',
+    maxBranches: 20,
+    maxEmployees: 200,
+    features: [
+      'Hasta 20 sucursales',
+      'Hasta 200 empleados',
+      'Soporte prioritario',
+      'Reglas y feriados personalizados',
+    ],
+  },
+];
+
+export function getPlanTemplateById(id: string): PlanTemplate | undefined {
+  return PLAN_TEMPLATES.find((tpl) => tpl.id === id);
+}
+
+export function inferPlanTemplateName(plan: {
+  maxBranches: number;
+  maxEmployees: number;
+}): string {
+  const match = PLAN_TEMPLATES.find(
+    (tpl) =>
+      tpl.maxBranches === plan.maxBranches &&
+      tpl.maxEmployees === plan.maxEmployees
+  );
+  return match ? match.name : 'Personalizado';
+}

@@ -53,6 +53,7 @@ export interface Company {
   faceMatchThreshold: number;
   orphanShiftHours: number;
   createdAt: string; // ISO-8601
+  invitationToken?: string | null;
 }
 
 export interface ScheduleRef {
@@ -157,6 +158,22 @@ export interface Punch {
   auditLog: PunchAuditEntry[];
 }
 
+export type InvitationStatus = 'pending' | 'used' | 'revoked';
+
+export interface Invitation {
+  token: string;
+  suggestedBusinessName: string;
+  suggestedEmail: string;
+  planName: string;
+  plan: CompanyPlan;
+  status: InvitationStatus;
+  createdAt: string; // ISO-8601
+  expiresAt: string; // ISO-8601
+  usedAt?: string | null;
+  usedByCompanyId?: string | null;
+  createdByUid?: string | null;
+}
+
 export function generateId(): string {
   return uuidv4();
 }
@@ -238,6 +255,7 @@ export function createCompanyDTO(input: Partial<Company> = {}): Company {
     faceMatchThreshold: Number(input.faceMatchThreshold ?? DEFAULT_FACE_MATCH_THRESHOLD),
     orphanShiftHours: Number(input.orphanShiftHours ?? DEFAULT_ORPHAN_SHIFT_HOURS),
     createdAt: input.createdAt || new Date().toISOString(),
+    invitationToken: input.invitationToken ?? null,
   };
 }
 
@@ -341,5 +359,26 @@ export function createPunchDTO(
     alertResolved: Boolean(input.alertResolved),
     payrollSnapshot: clonePayrollRules(input.payrollSnapshot),
     auditLog: Array.isArray(input.auditLog) ? [...input.auditLog] : [],
+  };
+}
+
+export function createInvitationDTO(
+  input: Partial<Invitation> & Pick<Invitation, 'token' | 'planName' | 'plan' | 'expiresAt'>
+): Invitation {
+  return {
+    token: input.token,
+    suggestedBusinessName: input.suggestedBusinessName?.trim() ?? '',
+    suggestedEmail: input.suggestedEmail?.trim() ?? '',
+    planName: input.planName,
+    plan: {
+      maxBranches: Number(input.plan.maxBranches),
+      maxEmployees: Number(input.plan.maxEmployees),
+    },
+    status: input.status ?? 'pending',
+    createdAt: input.createdAt ?? new Date().toISOString(),
+    expiresAt: input.expiresAt,
+    usedAt: input.usedAt ?? null,
+    usedByCompanyId: input.usedByCompanyId ?? null,
+    createdByUid: input.createdByUid ?? null,
   };
 }
